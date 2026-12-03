@@ -22,6 +22,7 @@ Bug fixes merged into projects I use:
 
 | Project | What I fixed | |
 | --- | --- | --- |
+| [**delta-rs**](https://github.com/delta-io/delta-rs) · Rust | With the change data feed on, a `MERGE` failed with "rows failed validation check" when a source row matched no clause. Those rows are now dropped before the NOT NULL checks. | [PR #5136](https://github.com/delta-io/delta-rs/pull/5136) |
 | [**GreptimeDB**](https://github.com/GreptimeTeam/greptimedb) · Rust | Follow-up: `COPY FROM` csv still lost the last digits of large `BIGINT UNSIGNED` values, and with `skip_bad_records` it rounded decimals wrongly or silently dropped valid rows. | [PR #10643](https://github.com/GreptimeTeam/greptimedb/pull/10643) |
 | [**GreptimeDB**](https://github.com/GreptimeTeam/greptimedb) · Rust | `COPY FROM` csv and json rounded `DECIMAL` values with 17 or more digits and large `BIGINT UNSIGNED` values, while reporting success. Numbers are now parsed exactly from the file's text. | [PR #10560](https://github.com/GreptimeTeam/greptimedb/pull/10560) |
 | [**go-mysql-server**](https://github.com/dolthub/go-mysql-server) (Dolt) · Go | `SELECT -WEEKDAY(...)` and `-(-true)` failed with `invalid type: int`, because unary minus had no case for Go `int`. My commit landed through the maintainer's PR. | [PR #4209](https://github.com/dolthub/go-mysql-server/pull/4209) |
