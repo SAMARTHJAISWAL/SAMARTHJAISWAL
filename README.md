@@ -22,6 +22,7 @@ Bug fixes merged into projects I use:
 
 | Project | What I fixed | |
 | --- | --- | --- |
+| [**GreptimeDB**](https://github.com/GreptimeTeam/greptimedb) · Rust | A failed DDL on many tables copied its full error, which can be hundreds of KB of SQL, into every row of its procedure event. Each row now keeps at most 4 KiB, from both the start and the end, so the root cause stays in. | [PR #10850](https://github.com/GreptimeTeam/greptimedb/pull/10850) |
 | [**delta-rs**](https://github.com/delta-io/delta-rs) · Rust | With the change data feed on, a `MERGE` failed with "rows failed validation check" when a source row matched no clause. Those rows are now dropped before the NOT NULL checks. | [PR #5136](https://github.com/delta-io/delta-rs/pull/5136) |
 | [**GreptimeDB**](https://github.com/GreptimeTeam/greptimedb) · Rust | Follow-up: `COPY FROM` csv still lost the last digits of large `BIGINT UNSIGNED` values, and with `skip_bad_records` it rounded decimals wrongly or silently dropped valid rows. | [PR #10643](https://github.com/GreptimeTeam/greptimedb/pull/10643) |
 | [**GreptimeDB**](https://github.com/GreptimeTeam/greptimedb) · Rust | `COPY FROM` csv and json rounded `DECIMAL` values with 17 or more digits and large `BIGINT UNSIGNED` values, while reporting success. Numbers are now parsed exactly from the file's text. | [PR #10560](https://github.com/GreptimeTeam/greptimedb/pull/10560) |
