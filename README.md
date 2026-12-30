@@ -22,6 +22,7 @@ Bug fixes merged into projects I use:
 
 | Project | What I fixed | |
 | --- | --- | --- |
+| [**GreptimeDB**](https://github.com/GreptimeTeam/greptimedb) · Rust | The HTTP SQL API failed with an internal error for any interval with a day or month part, such as `SELECT INTERVAL '1 day'`, because the packed 128-bit value doesn't fit in a JSON number. Intervals now come back as ISO 8601 strings, as they already do over MySQL. | [PR #11834](https://github.com/GreptimeTeam/greptimedb/pull/11834) |
 | [**Apache Iceberg (Rust)**](https://github.com/apache/iceberg-rust) · Rust | The spec says a field of type `unknown` must be optional, but a schema marking one as required was accepted. Parsing now rejects it, including list elements and map values, with the same message as the Java library. | [PR #4015](https://github.com/apache/iceberg-rust/pull/4015) |
 | [**Malloy**](https://github.com/malloydata/malloy) · TypeScript | A record or nest renamed in its source couldn't be read by a later stage of a query, so the query failed in the database. Each stage now writes and reads the column under its new name. | [PR #3329](https://github.com/malloydata/malloy/pull/3329) |
 | [**jq**](https://github.com/jqlang/jq) · C | `mktime` clamped date and time fields that don't fit in an int, so it returned the wrong time without any error. Fields that are too large now carry into the next unit, and very large day counts carry in whole 400-year cycles. | [PR #3733](https://github.com/jqlang/jq/pull/3733) |
