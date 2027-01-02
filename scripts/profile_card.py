@@ -4,6 +4,9 @@ Reads public data from the GitHub GraphQL API with the token in GITHUB_TOKEN
 and writes stats.svg and stats-dark.svg to the output directory. Standard
 library only, so it runs on a bare Actions runner.
 
+Streaks are read from the contribution calendar of every year, the same days
+the contribution graph shows, in UTC.
+
     python scripts/profile_card.py --user SAMARTHJAISWAL --out dist
     python scripts/profile_card.py --sample --out dist   # offline preview
 """
@@ -15,6 +18,7 @@ import json
 import os
 import urllib.request
 from collections import Counter
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -31,12 +35,19 @@ query($login: String!) {
       }
     }
     contributionsCollection {
+      contributionYears
       totalCommitContributions
       contributionCalendar { totalContributions }
     }
   }
 }
 """
+
+# One contributionsCollection per year, as the API allows at most a year per call.
+YEAR_QUERY = """
+  y{year}: contributionsCollection(from: "{year}-01-01T00:00:00Z", to: "{year}-12-31T23:59:59Z") {{
+    contributionCalendar {{ weeks {{ contributionDays {{ date contributionCount }} }} }}
+  }}"""
 
 # Build and tooling files say little about what someone writes.
 SKIP_LANGUAGES = {"Makefile", "Dockerfile", "Shell", "PowerShell", "Procfile", "Batchfile"}
@@ -53,8 +64,8 @@ THEMES = {
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
 
 
-def fetch(login: str, token: str) -> dict:
-    body = json.dumps({"query": QUERY, "variables": {"login": login}}).encode()
+def graphql(query: str, login: str, token: str) -> dict:
+    body = json.dumps({"query": query, "variables": {"login": login}}).encode()
     req = urllib.request.Request(
         "https://api.github.com/graphql",
         data=body,
@@ -65,6 +76,43 @@ def fetch(login: str, token: str) -> dict:
     if payload.get("errors"):
         raise SystemExit(f"GraphQL errors: {payload['errors']}")
     return payload["data"]["user"]
+
+
+def fetch(login: str, token: str) -> dict:
+    user = graphql(QUERY, login, token)
+    years = user["contributionsCollection"]["contributionYears"]
+    calendars = graphql(
+        "query($login: String!) { user(login: $login) {" + "".join(YEAR_QUERY.format(year=y) for y in years) + "\n} }",
+        login,
+        token,
+    )
+    user["days"] = {
+        day["date"]: day["contributionCount"]
+        for collection in calendars.values()
+        for week in collection["contributionCalendar"]["weeks"]
+        for day in week["contributionDays"]
+    }
+    return user
+
+
+def streaks(days: dict[str, int], today: date) -> tuple[int, int]:
+    """The current and longest runs of days with at least one contribution.
+
+    A day without contributions yet doesn't end the current streak until it's over.
+    """
+    active = {date.fromisoformat(d) for d, count in days.items() if count > 0}
+    longest = run = 0
+    previous = None
+    for day in sorted(active):
+        run = run + 1 if previous == day - timedelta(days=1) else 1
+        longest = max(longest, run)
+        previous = day
+    current = 0
+    day = today if today in active else today - timedelta(days=1)
+    while day in active:
+        current += 1
+        day -= timedelta(days=1)
+    return current, longest
 
 
 def summarise(user: dict) -> dict:
@@ -94,7 +142,10 @@ def summarise(user: dict) -> dict:
         for name, share in shares.most_common(6)
     ] if counted else []
     contributions = user["contributionsCollection"]
+    current, longest = streaks(user["days"], datetime.now(timezone.utc).date())
     return {
+        "current_streak": current,
+        "longest_streak": longest,
         "contributions": contributions["contributionCalendar"]["totalContributions"],
         "commits": contributions["totalCommitContributions"],
         "pull_requests": user["pullRequests"]["totalCount"],
@@ -103,13 +154,19 @@ def summarise(user: dict) -> dict:
     }
 
 
+def days_text(count: int) -> str:
+    return f"{count:,} day" if count == 1 else f"{count:,} days"
+
+
 def render(stats: dict, theme: dict) -> str:
-    width, height = 840, 190
+    width, height = 840, 252
     metrics = [
-        ("Contributions, last year", stats["contributions"]),
-        ("Commits, last year", stats["commits"]),
-        ("Pull requests", stats["pull_requests"]),
-        ("Public repositories", stats["repos"]),
+        ("Contributions, last year", f'{stats["contributions"]:,}'),
+        ("Commits, last year", f'{stats["commits"]:,}'),
+        ("Pull requests", f'{stats["pull_requests"]:,}'),
+        ("Public repositories", f'{stats["repos"]:,}'),
+        ("Current streak", days_text(stats["current_streak"])),
+        ("Longest streak", days_text(stats["longest_streak"])),
     ]
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="GitHub stats">',
@@ -119,7 +176,7 @@ def render(stats: dict, theme: dict) -> str:
     ]
     for i, (label, value) in enumerate(metrics):
         x, y = 28 + (i % 2) * 190, 86 + (i // 2) * 62
-        parts.append(f'<text x="{x}" y="{y}" font-size="26" font-weight="700" fill="{theme["value"]}">{value:,}</text>')
+        parts.append(f'<text x="{x}" y="{y}" font-size="26" font-weight="700" fill="{theme["value"]}">{value}</text>')
         parts.append(f'<text x="{x}" y="{y + 20}" font-size="12" fill="{theme["text"]}">{escape(label)}</text>')
 
     lx, bar_w = 440, 372
@@ -145,7 +202,7 @@ def render(stats: dict, theme: dict) -> str:
 
 
 SAMPLE = {
-    "contributions": 200, "commits": 165, "pull_requests": 33, "repos": 32,
+    "contributions": 200, "commits": 165, "pull_requests": 33, "repos": 32, "current_streak": 12, "longest_streak": 41,
     "languages": [("Python", 0.462, "#3572A5"), ("JavaScript", 0.237, "#f1e05a"), ("HTML", 0.102, "#e34c26"),
                   ("TypeScript", 0.069, "#3178c6"), ("CSS", 0.051, "#663399"), ("Java", 0.036, "#b07219")],
 }

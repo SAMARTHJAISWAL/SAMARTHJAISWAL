@@ -135,7 +135,7 @@ Bug fixes merged into projects I use:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/SAMARTHJAISWAL/SAMARTHJAISWAL/output/stats-dark.svg">
-  <img alt="Contributions, commits, pull requests, repositories and languages" src="https://raw.githubusercontent.com/SAMARTHJAISWAL/SAMARTHJAISWAL/output/stats.svg">
+  <img alt="Contributions, commits, pull requests, repositories, current and longest streak, and languages" src="https://raw.githubusercontent.com/SAMARTHJAISWAL/SAMARTHJAISWAL/output/stats.svg">
 </picture>
 
 <picture>
